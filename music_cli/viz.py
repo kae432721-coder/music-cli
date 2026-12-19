@@ -1,0 +1,119 @@
+"""Draws the visualizer: gradient bars or a smooth braille wave."""
+
+import math
+import time
+
+from .analyzer import BANDS, np
+from .term import mix
+
+BLOCKS = " ▁▂▃▄▅▆▇█"
+STYLES = ("bars", "wave", "off")
+# braille dot bits for (row 0..3, column 0..1)
+_DOTS = ((0x01, 0x08), (0x02, 0x10), (0x04, 0x20), (0x40, 0x80))
+
+
+def gradient(stops, f):
+    f = max(0.0, min(1.0, f)) * (len(stops) - 1)
+    i = min(int(f), len(stops) - 2)
+    return mix(stops[i], stops[i + 1], f - i)
+
+
+class Visualizer:
+    def __init__(self):
+        self.vals = None
+        self.at = time.monotonic()
+
+    def reset(self):
+        self.vals = None
+
+    def step(self, levels, n):
+        """Resample band levels to n values and smooth them over time."""
+        now = time.monotonic()
+        dt = min(0.1, now - self.at)
+        self.at = now
+        if np is None:
+            return [0.0] * n
+        if levels is None:
+            target = np.zeros(n, dtype=np.float32)
+        else:
+            pos = np.linspace(0, BANDS - 1, n)
+            target = np.interp(pos, np.arange(BANDS), levels).astype(np.float32)
+        prev = self.vals
+        if prev is None or len(prev) != n:
+            prev = np.zeros(n, dtype=np.float32)
+        rise = prev + (target - prev) * min(1.0, dt * 28)
+        fall = np.maximum(target, prev - dt * 1.6)
+        self.vals = np.where(target > prev, rise, fall)
+        return self.vals
+
+    # -- styles
+    def draw_bars(self, cv, x, y, w, h, levels, theme, bg, lift=0.0):
+        if w < 4 or h < 1:
+            return
+        bar, gap = (2, 1) if w >= 72 else (1, 0)
+        n = max(1, (w + gap) // (bar + gap))
+        vals = self.step(levels, n)
+        total = n * bar + (n - 1) * gap
+        x0 = x + (w - total) // 2
+        quiet = levels is None
+        for r in range(h):
+            yy = y + h - 1 - r
+            col = gradient(theme.grad, (r + 0.5) / h)
+            if lift:
+                col = mix(col, (255, 255, 255), lift)
+            if quiet and r == 0:
+                cv.put(x, yy, "▁" * w, (theme.rail, bg, 0))
+                continue
+            parts = []
+            for v in vals:
+                c = int(v * h * 8 - r * 8)
+                c = 0 if c < 0 else 8 if c > 8 else c
+                parts.append(BLOCKS[c] * bar)
+            line = (" " * gap).join(parts)
+            if bg:
+                cv.put(x, yy, " " * w, (None, bg, 0))
+            cv.put(x0, yy, line, (col, bg, 0))
+
+    def draw_wave(self, cv, x, y, w, h, levels, theme, bg, lift=0.0):
+        if w < 4 or h < 1:
+            return
+        n = w * 2
+        vals = self.step(levels, max(8, n // 2))
+        if np is not None:
+            xs = np.linspace(0, len(vals) - 1, n)
+            pts = np.interp(xs, np.arange(len(vals)), vals)
+            k = np.array([1, 3, 5, 3, 1], dtype=np.float32)
+            pts = np.convolve(np.pad(pts, 2, mode="edge"), k / k.sum(), mode="valid")
+        else:
+            pts = [0.0] * n
+        rows = h * 4
+        thick = 2 if h >= 6 else 1
+        grid = [[0] * w for _ in range(h)]
+        prev = None
+        for i in range(n):
+            yv = int(round((1.0 - float(pts[i])) * (rows - 1 - thick)))
+            lo, hi = (yv, yv) if prev is None else (min(prev, yv), max(prev, yv))
+            for yy in range(lo, hi + thick):
+                if 0 <= yy < rows:
+                    grid[yy >> 2][i >> 1] |= _DOTS[yy & 3][i & 1]
+            prev = yv
+        for r in range(h):
+            col = gradient(theme.grad, 1.0 - (r + 0.5) / h)
+            if lift:
+                col = mix(col, (255, 255, 255), lift)
+            line = "".join(chr(0x2800 + b) if b else " " for b in grid[r])
+            cv.put(x, y + r, line, (col, bg, 0))
+
+
+def beat_glow(since_beat):
+    """How strongly to glow, 1 right on the beat fading to 0."""
+    if since_beat is None or since_beat < 0 or since_beat > 0.6:
+        return 0.0
+    return math.exp(-since_beat / 0.16)
+
+
+def flash_colour(theme, k, term_bg):
+    """Background tint for the visualizer; None when it should be the terminal's own."""
+    if not term_bg or k < 0.05:
+        return None
+    return mix(term_bg, theme.flash, 0.28 * k)
