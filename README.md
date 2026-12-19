@@ -26,11 +26,15 @@ same in Termux on Android and in the terminal on Linux, macOS and Windows.
 - **Termux extras**: notification with play/pause/next buttons, and share a link from
   the YouTube app to Termux to play it
 
-## Install
+## Install (one command)
 
-One line, no download needed:
+**Termux (Android)**
 
-**Termux (Android), Linux, macOS**
+```sh
+pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/kae432721-coder/music-cli/main/install.sh | sh
+```
+
+**Linux / macOS**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kae432721-coder/music-cli/main/install.sh | sh
@@ -42,7 +46,7 @@ curl -fsSL https://raw.githubusercontent.com/kae432721-coder/music-cli/main/inst
 irm https://raw.githubusercontent.com/kae432721-coder/music-cli/main/install.ps1 | iex
 ```
 
-Or clone the repo and run `sh install.sh` (or `.\install.ps1`) inside it.
+Open a new terminal when it finishes. To update later, run the same command again.
 
 What the installer does:
 
@@ -53,9 +57,13 @@ What the installer does:
 - **Linux / macOS**: offers to install mpv, ffmpeg and a JavaScript runtime with your
   package manager, then sets up the app in its own Python environment and links `music`
   into `~/.local/bin`.
-- **Windows**: installs mpv, ffmpeg and Deno with winget, sets up the app in its own
-  Python environment, and adds a `music` command. Open a new terminal afterwards.
-  Windows Terminal is recommended; the old console window can't draw the wave style.
+- **Windows**: installs mpv, ffmpeg and Deno with winget (skipping any you already have),
+  sets up the app in its own Python environment, and adds a `music` command. mpv doesn't
+  need to be on your PATH; the app finds it where its installer put it. Windows Terminal
+  is recommended; the old console window can't draw the wave style.
+
+Prefer a copy of the code? Clone the repo and run `sh install.sh` (or `.\install.ps1`)
+inside it.
 
 Then check everything is in place:
 
@@ -139,5 +147,7 @@ drawn with plain terminal escape codes, with no curses and no tmux.
   re-run the installer) and make sure `music doctor` shows a JavaScript runtime.
 - **No sound in Termux**: the app starts PulseAudio for you. If it still fails, set
   `"audio_output": "opensles"` in the settings.
+- **`music doctor` says mpv isn't found** (Windows): run the installer again, or set
+  `"mpv_path"` in the settings to the full path of `mpv.exe`.
 - **Colours look wrong** (macOS Terminal.app, older terminals): set `"color": "256"`.
 - **Lyrics are early or late**: press `[` or `]` while the song plays.

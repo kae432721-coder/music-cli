@@ -7,6 +7,33 @@ $ErrorActionPreference = "Stop"
 $Zip = "https://github.com/kae432721-coder/music-cli/archive/refs/heads/main.zip"
 
 function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
+# mpv's own installer (winget's shinchiro.mpv) doesn't add mpv to PATH, so look where installers put it
+function Find-Mpv {
+    $c = Get-Command mpv.exe -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    $keys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+              'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+              'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')
+    $entries = Get-ItemProperty $keys -ErrorAction SilentlyContinue |
+        Where-Object { $_.DisplayName -match 'mpv' -and $_.DisplayName -notmatch 'mpv\.net' }
+    foreach ($e in $entries) {
+        foreach ($d in @($e.InstallLocation, (($e.DisplayIcon -replace '"', '') -replace ',\s*-?\d+$', ''))) {
+            if (-not $d) { continue }
+            if ($d -like '*.exe') { $d = Split-Path $d }
+            $p = Join-Path $d 'mpv.exe'
+            if (Test-Path $p) { return $p }
+        }
+    }
+    foreach ($b in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
+        if (-not $b -or -not (Test-Path $b)) { continue }
+        $hit = Get-ChildItem -Path $b -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match 'mpv' -and $_.Name -notmatch 'mpv\.net' } |
+            ForEach-Object { Join-Path $_.FullName 'mpv.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($hit) { return $hit }
+    }
+    return $null
+}
+
 function Fail($msg) { throw "Install stopped: $msg" }  # throw, not exit: exit would close a piped-in session
 
 $here = $PSScriptRoot
@@ -27,12 +54,18 @@ $tools = @(
     @{ cmd = "deno";   id = "DenoLand.Deno";  why = "lets yt-dlp read YouTube" }
 )
 foreach ($t in $tools) {
+    if ($t.cmd -eq "mpv") {
+        $m = Find-Mpv
+        if ($m) { Write-Host "mpv: $m"; continue }
+    }
     if (Have $t.cmd) { continue }
     if ($t.cmd -eq "deno" -and ((Have node) -or (Have bun))) { continue }
     if ($haveWinget) {
         Write-Host "Installing $($t.cmd) ($($t.why))..."
         winget install -e --id $t.id --accept-source-agreements --accept-package-agreements
-        if ($LASTEXITCODE -ne 0) { Write-Host "  winget couldn't install $($t.cmd); install it yourself later (music doctor will remind you)." -ForegroundColor Yellow }
+        $ok = ($LASTEXITCODE -eq 0)
+        if ($t.cmd -eq "mpv") { $m = Find-Mpv; $ok = [bool]$m; if ($m) { Write-Host "mpv: $m" } }
+        if (-not $ok) { Write-Host "  winget couldn't install $($t.cmd); install it yourself later (music doctor will remind you)." -ForegroundColor Yellow }
     } else {
         Write-Host "Please install $($t.cmd) ($($t.why)), e.g. with scoop:  scoop install $($t.cmd)" -ForegroundColor Yellow
     }
