@@ -76,7 +76,7 @@ def doctor():
             ver = subprocess.run([mpv, "--version"], capture_output=True, text=True, timeout=10).stdout.split("\n")[0]
         except (OSError, subprocess.TimeoutExpired):
             ver = mpv
-    line(bool(mpv), "mpv", ver or "not found (plays the audio)", "mpv")
+    line(bool(mpv), "mpv", ("%s  (%s)" % (ver, mpv)) if mpv else "not found (plays the audio)", "mpv")
     yt = YouTube()
     yver = ""
     if yt.mod:

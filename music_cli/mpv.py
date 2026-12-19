@@ -7,6 +7,7 @@ via PeekNamedPipe, so no pywin32 is needed).
 import json
 import os
 import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -35,13 +36,103 @@ def find_mpv():
         if p:
             return p
     if IS_WINDOWS:
-        for base in (os.environ.get("ProgramFiles", ""), os.environ.get("LOCALAPPDATA", ""),
-                     os.path.expanduser("~/scoop/apps/mpv/current")):
-            for sub in ("mpv", "Programs\\mpv", ""):
-                p = os.path.join(base, sub, "mpv.exe")
-                if base and os.path.exists(p):
-                    return p
+        for p in _windows_mpv_candidates():
+            if p and os.path.isfile(p):
+                return p
     return None
+
+
+def _exe_in(path):
+    """mpv.exe for a folder, an .exe path or a registry DisplayIcon value."""
+    if not path:
+        return None
+    path = path.strip().strip('"')
+    path = re.sub(r",\s*-?\d+$", "", path).strip('"')
+    if path.lower().endswith(".exe"):
+        path = os.path.dirname(path)
+    return os.path.join(path, "mpv.exe")
+
+
+def _registry_mpv():
+    """Installers (winget's shinchiro.mpv, chocolatey, ...) record where they put mpv."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+    found = []
+    hives = (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE)
+    for hive in hives:
+        try:
+            with winreg.OpenKey(hive, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\mpv.exe") as k:
+                found.append(winreg.QueryValueEx(k, None)[0])
+        except OSError:
+            pass
+    uninstall = [(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+                 (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+                 (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")]
+    for hive, path in uninstall:
+        try:
+            root = winreg.OpenKey(hive, path)
+        except OSError:
+            continue
+        with root:
+            i = 0
+            while True:
+                try:
+                    name = winreg.EnumKey(root, i)
+                except OSError:
+                    break
+                i += 1
+                try:
+                    with winreg.OpenKey(root, name) as k:
+                        def val(v):
+                            try:
+                                return str(winreg.QueryValueEx(k, v)[0])
+                            except OSError:
+                                return ""
+                        title = val("DisplayName").lower()
+                        if "mpv" not in title or "mpv.net" in title:
+                            continue
+                        found += [_exe_in(val("InstallLocation")), _exe_in(val("DisplayIcon"))]
+                except OSError:
+                    continue
+    return found
+
+
+def _windows_mpv_candidates():
+    env = os.environ.get
+    local = env("LOCALAPPDATA", "")
+    found = list(_registry_mpv())
+    bases = [env("ProgramFiles", ""), env("ProgramW6432", ""), env("ProgramFiles(x86)", ""),
+             os.path.join(local, "Programs") if local else ""]
+    for base in bases:
+        if not base:
+            continue
+        for sub in ("mpv", "MPV Player", "mpv-player", "mpv (shinchiro build)"):
+            found.append(os.path.join(base, sub, "mpv.exe"))
+        try:  # any folder with "mpv" in its name, one level down
+            for d in os.listdir(base):
+                if "mpv" in d.lower() and "mpv.net" not in d.lower():
+                    found.append(os.path.join(base, d, "mpv.exe"))
+        except OSError:
+            pass
+    home = os.path.expanduser("~")
+    found += [
+        os.path.join(local, "Microsoft", "WinGet", "Links", "mpv.exe") if local else "",
+        os.path.join(home, "scoop", "apps", "mpv", "current", "mpv.exe"),
+        os.path.join(home, "scoop", "shims", "mpv.exe"),
+        os.path.join(env("ProgramData", "C:\\ProgramData"), "chocolatey", "bin", "mpv.exe"),
+    ]
+    winget_pkgs = os.path.join(local, "Microsoft", "WinGet", "Packages") if local else ""
+    if winget_pkgs and os.path.isdir(winget_pkgs):
+        for d in os.listdir(winget_pkgs):
+            if "mpv" in d.lower():
+                for root, _dirs, files in os.walk(os.path.join(winget_pkgs, d)):
+                    if "mpv.exe" in files:
+                        found.append(os.path.join(root, "mpv.exe"))
+                    if root.count(os.sep) - winget_pkgs.count(os.sep) > 3:
+                        _dirs[:] = []
+    return found
 
 
 class _UnixConn:
