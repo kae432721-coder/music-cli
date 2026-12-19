@@ -95,7 +95,7 @@ def load():
     ensure_dirs()
     if CONFIG_FILE.exists():
         try:
-            user = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            user = json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
             if isinstance(user, dict):
                 SETTINGS.update({k: v for k, v in user.items() if k in DEFAULTS})
         except (OSError, ValueError):
