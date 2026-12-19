@@ -93,6 +93,10 @@ if (-not (Test-Path $vpy)) {
 & $vpy -m pip install -q -U pip
 & $vpy -m pip install -U $source
 if ($LASTEXITCODE -ne 0) { Fail "pip couldn't install music-cli (see the message above)." }
+# pip skips a package whose version didn't change, so always put the newest app code in place
+& $vpy -m pip install -q --force-reinstall --no-deps $source
+if ($LASTEXITCODE -ne 0) { Fail "pip couldn't update music-cli (see the message above)." }
+& $vpy -m music_cli --version
 
 # --- a small launcher in a folder that is already on PATH
 $shim = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\music.cmd"

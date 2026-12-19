@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "music-cli"
-version = "1.0.0"
+version = "1.0.1"
 description = "Terminal music player with synced lyrics, album art and a beat-reactive visualizer. Runs in Termux, Linux, macOS and Windows terminals."
 readme = "README.md"
 license = { text = "MIT" }

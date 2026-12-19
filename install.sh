@@ -34,6 +34,9 @@ if [ -n "$TERMUX_VERSION" ] || [ -d /data/data/com.termux/files/usr ]; then
     src="${local_src:-music-cli @ $ZIP}"
     pip install -U "$src" || pip install -U --break-system-packages "$src" \
         || fail "pip couldn't install music-cli"
+    # pip skips a package whose version didn't change, so always put the newest app code in place
+    pip install -q --force-reinstall --no-deps "$src" || pip install -q --force-reinstall --no-deps --break-system-packages "$src" \
+        || fail "pip couldn't update music-cli"
 
     # share a link to Termux -> it plays
     mkdir -p "$HOME/bin"
@@ -96,6 +99,9 @@ else
     "$data/venv/bin/python" -m pip install -q -U pip
     if [ -n "$local_src" ]; then src="$local_src[full]"; else src="music-cli[full] @ $ZIP"; fi
     "$data/venv/bin/python" -m pip install -U "$src" || fail "pip couldn't install music-cli (see the message above)"
+    # pip skips a package whose version didn't change, so always put the newest app code in place
+    "$data/venv/bin/python" -m pip install -q --force-reinstall --no-deps "$src" || fail "pip couldn't update music-cli"
+    "$data/venv/bin/python" -m music_cli --version
 
     mkdir -p "$HOME/.local/bin"
     link="$HOME/.local/bin/music"
