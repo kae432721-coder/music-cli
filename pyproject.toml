@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "music-cli"
+version = "1.0.0"
+description = "Terminal music player with synced lyrics, album art and a beat-reactive visualizer. Runs in Termux, Linux, macOS and Windows terminals."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+dependencies = [
+    "yt-dlp>=2025.11.12",
+    "yt-dlp-ejs",
+]
+
+[project.optional-dependencies]
+# visualizer and album art; on Termux install these with pkg instead (see README)
+full = ["numpy", "pillow"]
+
+[project.scripts]
+music = "music_cli.cli:main"
+
+[tool.setuptools]
+packages = ["music_cli"]

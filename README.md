@@ -1,0 +1,143 @@
+# music-cli
+
+Type `music kesariya` in your terminal and it plays, with the lyrics scrolling in
+time, the album art beside them and a visualizer that pulses on the beat. Works the
+same in Termux on Android and in the terminal on Linux, macOS and Windows.
+
+![Laptop terminal](docs/laptop.png)
+
+<img src="docs/phone.png" width="320" alt="Termux on a phone">
+
+## What it does
+
+- Plays a **song name**, a **YouTube link or playlist**, a **local file or folder**, or a
+  **playlist file** (`.txt` with one song or link per line, or `.m3u`)
+- **Synced lyrics** from lrclib.net. Hindi and Punjabi lyrics are shown in Roman letters
+  ("Puri raat chaandni"), so they read right in any terminal font
+- **Album art** drawn in the terminal; the player's colours follow the cover
+- **Visualizer**: gradient bars or a smooth wave. The background glows on each bass hit
+- **Queue**: see what's next, jump, reorder, remove, and search YouTube to add songs while playing
+- **Autoplay** keeps going with similar songs when your queue ends
+- **Likes and history**: press `l` to like; `music liked` plays them back
+- **Offline**: press `d` to save the current song, or `music -d <playlist>` to save many.
+  Saved songs play from your device next time
+- **Gapless**: the next song is loaded early, so there's no pause between tracks
+- **Termux extras**: notification with play/pause/next buttons, and share a link from
+  the YouTube app to Termux to play it
+
+## Install
+
+Clone or download this repo, open a terminal in its folder, then:
+
+**Termux (Android)**
+
+```sh
+pkg install git && git clone https://github.com/kae432721-coder/music-cli && cd music-cli
+sh install.sh
+```
+
+For notification buttons, also install the **Termux:API** app.
+If you had the old `music()` function in `~/.bashrc`, delete it so it doesn't hide the new command.
+
+**Linux / macOS**
+
+```sh
+sh install.sh
+```
+
+It offers to install mpv, ffmpeg and a JavaScript runtime with your package manager,
+then sets up the app in its own Python environment and links `music` into `~/.local/bin`.
+
+**Windows (PowerShell or Windows Terminal)**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+It installs mpv, ffmpeg and Deno with winget, sets up the app, and adds a `music` command.
+Open a new terminal afterwards. Windows Terminal is recommended; the old console window
+can't draw the wave style.
+
+Then check everything is in place:
+
+```sh
+music doctor
+```
+
+## Use
+
+```sh
+music kesariya                      # search and play
+music https://youtu.be/...          # a video or a playlist link
+music ~/Music                       # a folder
+music chill                         # ~/chill.txt or a saved playlist named chill
+music liked                         # your liked songs
+music -s chill                      # shuffled
+music -d chill                      # download a playlist for offline
+music history                       # what you played recently
+```
+
+Control a running player from another terminal (or a script, a shortcut, a widget):
+
+```sh
+music ctl toggle | next | prev | like | status
+music ctl add "song name"          # add to the queue
+music ctl playnow "https://..."    # play right away
+```
+
+### Keys
+
+| key | action | key | action |
+| --- | --- | --- | --- |
+| `space` | play / pause | `u` or `tab` | queue |
+| `←` `→` | back / forward 5 s | `/` | search and add |
+| `0`–`9` | jump to 0–90 % | `l` | like / unlike |
+| `n` `p` | next / previous | `d` | download for offline |
+| `↑` `↓` `+` `-` | volume | `r` | repeat: off, all, one |
+| `m` | mute | `s` | shuffle up next |
+| `v` | visualizer: bars, wave, off | `a` | show / hide art |
+| `b` `B` | bass down / up | `t` `T` | treble down / up |
+| `e` | reset bass and treble | `[` `]` | lyrics earlier / later |
+| `?` | all keys | `q` | quit |
+
+In the queue: `enter` plays, `x` removes, `J` / `K` move a song down / up.
+In search: `enter` plays next, `tab` adds to the end. You can also paste a link anywhere
+to queue it next.
+
+## Settings
+
+The settings file is created on first run (`music doctor` shows where). Useful ones:
+
+| setting | default | what it does |
+| --- | --- | --- |
+| `viz_style` | `bars` | `bars`, `wave` or `off` |
+| `beat_flash` | `true` | glow on bass hits |
+| `romanize` | `true` | Hindi / Punjabi lyrics in Roman letters |
+| `autoplay` | `true` | similar songs after the queue ends |
+| `normalize` | `true` | even out loudness between songs |
+| `accent` | `null` | e.g. `"#F4B23E"` to use one colour instead of the art's |
+| `terminal_bg` | `null` | your terminal's background, e.g. `"#3A2F29"`, if the glow looks off |
+| `color` | `auto` | `truecolor` or `256` if colours look wrong |
+| `lyrics_offset` | `0` | seconds; `[` and `]` change it while playing |
+| `download_format` | `original` | `original` (Opus/M4A) or `mp3` |
+| `download_dir` | | where downloads go (default `~/Music/music-cli`; on Termux `~/storage/music/music-cli` after `termux-setup-storage`) |
+| `audio_output` | | an mpv `--ao` value if you have no sound |
+| `fps` | `30` | lower it on a slow phone |
+
+## How it works
+
+`mpv` plays the audio in the background and the app talks to it over mpv's IPC
+(a Unix socket, or a named pipe on Windows). `yt-dlp` finds songs and reads YouTube.
+For the visualizer, `ffmpeg` decodes the same song (from mpv's cache, so nothing is
+downloaded twice) into band levels and beat times, which are matched to the playback
+time, so it stays in sync on every OS without capturing system audio. Everything is
+drawn with plain terminal escape codes, with no curses and no tmux.
+
+## Troubleshooting
+
+- **A YouTube song won't load**: update yt-dlp (`pip install -U yt-dlp yt-dlp-ejs`, or
+  re-run the installer) and make sure `music doctor` shows a JavaScript runtime.
+- **No sound in Termux**: the app starts PulseAudio for you. If it still fails, set
+  `"audio_output": "opensles"` in the settings.
+- **Colours look wrong** (macOS Terminal.app, older terminals): set `"color": "256"`.
+- **Lyrics are early or late**: press `[` or `]` while the song plays.
