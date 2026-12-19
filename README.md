@@ -15,7 +15,8 @@ same in Termux on Android and in the terminal on Linux, macOS and Windows.
 - **Synced lyrics** from lrclib.net. Hindi and Punjabi lyrics are shown in Roman letters
   ("Puri raat chaandni"), so they read right in any terminal font
 - **Album art** drawn in the terminal; the player's colours follow the cover
-- **Visualizer**: gradient bars or a smooth wave. The background glows on each bass hit
+- **Visualizer**: gradient bars or a smooth wave. On every kick its background jumps to a
+  new colour picked from the cover, then settles back when the song goes quiet
 - **Queue**: see what's next, jump, reorder, remove, and search YouTube to add songs while playing
 - **Autoplay** keeps going with similar songs when your queue ends
 - **Likes and history**: press `l` to like; `music liked` plays them back
@@ -95,7 +96,8 @@ music ctl playnow "https://..."    # play right away
 | `n` `p` | next / previous | `d` | download for offline |
 | `↑` `↓` `+` `-` | volume | `r` | repeat: off, all, one |
 | `m` | mute | `s` | shuffle up next |
-| `v` | visualizer: bars, wave, off | `a` | show / hide art |
+| `v` | visualizer: bars, wave, off | `f` | on beats: colour change, glow, off |
+| `a` | show / hide art | | |
 | `b` `B` | bass down / up | `t` `T` | treble down / up |
 | `e` | reset bass and treble | `[` `]` | lyrics earlier / later |
 | `?` | all keys | `q` | quit |
@@ -111,7 +113,7 @@ The settings file is created on first run (`music doctor` shows where). Useful o
 | setting | default | what it does |
 | --- | --- | --- |
 | `viz_style` | `bars` | `bars`, `wave` or `off` |
-| `beat_flash` | `true` | glow on bass hits |
+| `beat_style` | `cycle` | on beats: `cycle` (new colour each kick), `glow` (soft) or `off` |
 | `romanize` | `true` | Hindi / Punjabi lyrics in Roman letters |
 | `autoplay` | `true` | similar songs after the queue ends |
 | `normalize` | `true` | even out loudness between songs |
