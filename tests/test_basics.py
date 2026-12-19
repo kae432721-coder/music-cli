@@ -79,3 +79,9 @@ def test_themes():
     assert a == b and len(a.grad) == 12 and len(a.beat) == 6
     t = theme.default_theme("#F4B23E")
     assert all(0 <= c <= 255 for col in t.grad for c in col)
+    # gradients take the short way round the hue wheel: sunset (355 -> 35) never turns green/teal
+    from music_cli.color import hue_of, oklch_ramp
+    for name in ("sunset", "berry"):
+        for col in oklch_ramp(theme.PALETTES[name], 12):
+            h = hue_of(col)
+            assert not 120 < h < 250, (name, col, h)
