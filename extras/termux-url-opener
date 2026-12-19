@@ -1,0 +1,9 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Share a YouTube (or other) link to Termux and music-cli plays it.
+# If the player is already open in another session, the song starts there.
+url="$1"
+[ -z "$url" ] && exit 0
+if music ctl ping >/dev/null 2>&1; then
+    music ctl playnow "$url" && exit 0
+fi
+exec music "$url"
