@@ -49,7 +49,8 @@ DEFAULTS = {
     # look
     "viz_style": "bars",        # bars | wave | off
     "show_art": True,
-    "beat_flash": True,
+    "beat_style": "cycle",      # cycle | glow | off  (what the visualizer does on beats)
+    "beat_flash": True,         # older switch; false turns the beat effect off
     "romanize": True,           # Devanagari / Gurmukhi lyrics -> Roman letters
     "color": "auto",            # auto | truecolor | 256
     "accent": None,             # "#RRGGBB" forces one accent colour

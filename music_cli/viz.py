@@ -1,6 +1,7 @@
 """Draws the visualizer: gradient bars or a smooth braille wave."""
 
 import math
+import random
 import time
 
 from .analyzer import BANDS, np
@@ -59,6 +60,8 @@ class Visualizer:
         for r in range(h):
             yy = y + h - 1 - r
             col = gradient(theme.grad, (r + 0.5) / h)
+            if bg:
+                col = tint(bg, (r + 0.5) / h)
             if lift:
                 col = mix(col, (255, 255, 255), lift)
             if quiet and r == 0:
@@ -99,21 +102,83 @@ class Visualizer:
             prev = yv
         for r in range(h):
             col = gradient(theme.grad, 1.0 - (r + 0.5) / h)
+            if bg:
+                col = tint(bg, 1.0 - (r + 0.5) / h)
             if lift:
                 col = mix(col, (255, 255, 255), lift)
             line = "".join(chr(0x2800 + b) if b else " " for b in grid[r])
             cv.put(x, y + r, line, (col, bg, 0))
 
 
-def beat_glow(since_beat):
-    """How strongly to glow, 1 right on the beat fading to 0."""
-    if since_beat is None or since_beat < 0 or since_beat > 0.6:
-        return 0.0
-    return math.exp(-since_beat / 0.16)
+def _lum(rgb):
+    def ch(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
 
 
-def flash_colour(theme, k, term_bg):
-    """Background tint for the visualizer; None when it should be the terminal's own."""
-    if not term_bg or k < 0.05:
-        return None
-    return mix(term_bg, theme.flash, 0.28 * k)
+def readable(col, bg, ratio=3.0):
+    """Lighten a bar colour until it stands out against a coloured background."""
+    lb = _lum(bg)
+    for _ in range(10):
+        if (_lum(col) + 0.05) / (lb + 0.05) >= ratio:
+            break
+        col = mix(col, (255, 255, 255), 0.18)
+    return col
+
+
+def tint(bg, height):
+    """Bar colour over a coloured background: a light tint of that colour,
+    deeper at the bottom and nearly white at the top, so bars stay readable."""
+    return readable(mix(bg, (255, 255, 255), 0.42 + 0.48 * height), bg, 2.4)
+
+
+BEAT_STYLES = ("cycle", "glow", "off")
+
+
+class BeatFX:
+    """What the visualizer's background does on each beat.
+
+    cycle: jump to the next colour of the cover's palette on every beat, with a
+           short bright hit, and settle back to the terminal's background when the
+           music goes quiet (intros, breakdowns). Like the original cava effect,
+           but in colours that belong to the song.
+    glow:  a softer tint of the accent colour that fades after each beat.
+    """
+
+    QUIET = 1.6   # seconds without a beat before the colour fades away
+    FADE = 0.7
+
+    def __init__(self):
+        self.beat = None
+        self.i = -1
+        self.rng = random.Random()
+
+    def reset(self):
+        self.beat = None
+
+    def frame(self, style, theme, beat_t, strength, t, term_bg):
+        """Returns (background colour or None, how much to brighten the bars)."""
+        if style == "off" or beat_t is None:
+            return None, 0.0
+        since = t - beat_t
+        if since < 0:
+            return None, 0.0
+        hit = math.exp(-since / 0.11) * strength
+        if style == "glow":
+            k = math.exp(-since / 0.2)
+            if not term_bg:
+                return None, 0.35 * k
+            return (mix(term_bg, theme.flash, 0.45 * k) if k > 0.05 else None), 0.15 * k
+        if beat_t != self.beat:
+            self.beat = beat_t
+            n = len(theme.beat)
+            self.i = 0 if self.i < 0 else (self.i + self.rng.randrange(1, n)) % n
+        base = theme.beat[self.i % len(theme.beat)]
+        col = mix(base, mix(base, (255, 255, 255), 0.30), hit)
+        if since > self.QUIET:
+            f = min(1.0, (since - self.QUIET) / self.FADE)
+            if f >= 1.0:
+                return None, 0.0
+            col = mix(col, term_bg or (0, 0, 0), f)
+        return col, 0.10 * hit

@@ -29,6 +29,7 @@ class Theme:
     rail: tuple       # unplayed part of the progress bar
     grad: list        # visualizer colours, bottom -> top
     flash: tuple      # beat glow colour
+    beat: list        # background colours the visualizer steps through on beats
 
 
 def _hsv(h, s, v):
@@ -63,7 +64,33 @@ def theme_from_rgb(rgb):
         grad=[_hsv(h, s + 0.12, 0.50), _hsv(h, s + 0.06, 0.70), _hsv(h + 0.02, s - 0.05, 0.88),
               _hsv(h + 0.04, s - 0.25, 1.0), _hsv(h + 0.06, 0.18, 1.0)],
         flash=accent,
+        beat=beat_palette(h),
     )
+
+
+def _at_luminance(h, s, target):
+    lo, hi = 0.15, 1.0
+    for _ in range(14):
+        v = (lo + hi) / 2
+        if luminance(_hsv(h, s, v)) < target:
+            lo = v
+        else:
+            hi = v
+    return _hsv(h, s, (lo + hi) / 2)
+
+
+def beat_palette(h):
+    """Six background colours from the cover's hue: the hue itself, its opposite and
+    neighbours around the wheel, all at the same perceived brightness so no beat
+    looks heavier than another, and all dark enough that light bars stay readable."""
+    hues = []
+    for dh in (0.0, 0.5, 0.17, 0.67, -0.17, 0.33, 0.08, 0.58):
+        hh = (h + dh) % 1.0
+        if 0.09 <= hh <= 0.24:  # dark yellows turn olive; nudge them to orange or green
+            hh = 0.05 if hh < 0.165 else 0.30
+        if all(min(abs(hh - x), 1 - abs(hh - x)) > 0.07 for x in hues):
+            hues.append(hh)
+    return [_at_luminance(hh, 0.78, 0.085) for hh in hues[:6]]
 
 
 def default_theme(accent_hex=None):

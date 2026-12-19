@@ -16,7 +16,7 @@ from .library import Library
 from .mpv import Mpv, MpvError
 from .sources import Track, YouTube, describe_target, is_url
 from .term import BOLD, Canvas, Terminal, clip, swidth, wrap
-from .viz import STYLES, Visualizer, beat_glow, flash_colour
+from .viz import BEAT_STYLES, STYLES, BeatFX, Visualizer
 
 REPEAT = ("off", "all", "one")
 HELP = [
@@ -24,7 +24,8 @@ HELP = [
     ("n  p", "next / previous"), ("↑ ↓  + -", "volume"), ("m", "mute"),
     ("l", "like / unlike"), ("d", "download for offline"), ("u  tab", "queue"),
     ("/", "search and add"), ("r", "repeat: off, all, one"), ("s", "shuffle up next"),
-    ("v", "visualizer: bars, wave, off"), ("a", "show / hide art"), ("b B", "bass down / up"),
+    ("v", "visualizer: bars, wave, off"), ("f", "on beats: colour, glow, off"),
+    ("a", "show / hide art"), ("b B", "bass down / up"),
     ("t T", "treble down / up"), ("e", "reset bass and treble"), ("[ ]", "lyrics earlier / later"),
     ("?", "this help"), ("q", "quit"),
 ]
@@ -45,6 +46,7 @@ class App:
         self.lib = Library()
         self.an = Analyzer()
         self.viz = Visualizer()
+        self.fx = BeatFX()
         self.theme = artmod.default_theme(SETTINGS.get("accent"))
         self.base_theme = self.theme
         self.queue = []
@@ -217,6 +219,7 @@ class App:
             self.lyrics, self.lyrics_state = None, "idle"
             self.art = None
             self.viz.reset()
+            self.fx.reset()
 
     def on_file_loaded(self):
         path = self.mpv.get("path")
@@ -584,6 +587,12 @@ class App:
             SETTINGS["viz_style"] = STYLES[(STYLES.index(cur) + 1) % len(STYLES)] if cur in STYLES else "bars"
             self.say({"bars": "Visualizer: bars", "wave": "Visualizer: wave",
                       "off": "Visualizer off"}[SETTINGS["viz_style"]])
+        elif k == "f":
+            SETTINGS["beat_flash"] = True
+            cur = self.beat_style()
+            SETTINGS["beat_style"] = BEAT_STYLES[(BEAT_STYLES.index(cur) + 1) % len(BEAT_STYLES)]
+            self.say({"cycle": "On beats: colour change", "glow": "On beats: soft glow",
+                      "off": "On beats: nothing"}[SETTINGS["beat_style"]])
         elif k == "a":
             SETTINGS["show_art"] = not SETTINGS.get("show_art", True)
             if SETTINGS["show_art"] and self.track and not self.art:
@@ -691,7 +700,7 @@ class App:
         wide = W >= 96 and H >= 20
         viz_h = 0
         if viz_on:
-            viz_h = max(4, int(H * (0.27 if wide else 0.30)))
+            viz_h = max(4, int(H * (0.28 if wide else 0.34)))
         if wide:
             pad = 3
             top = 1
@@ -918,16 +927,19 @@ class App:
         playing = not self.mpv.props.get("pause") and not self.loading and not self.finished
         levels = a.levels(t) if (a and playing) else None
         bg, lift = None, 0.0
-        if a and playing and SETTINGS.get("beat_flash", True):
-            lb = a.last_beat(t)
-            k = beat_glow(t - lb if lb is not None else None)
-            term_bg = self.term_bg()
-            bg = flash_colour(th, k, term_bg)
-            lift = 0.18 * k if term_bg else 0.35 * k  # no known background: brighten the bars instead
+        if a and playing:
+            beat_t, strength = a.last_beat(t)
+            bg, lift = self.fx.frame(self.beat_style(), th, beat_t, strength, t, self.term_bg())
         if SETTINGS.get("viz_style") == "wave":
             self.viz.draw_wave(cv, x, y, w, h, levels, th, bg, lift)
         else:
             self.viz.draw_bars(cv, x, y, w, h, levels, th, bg, lift)
+
+    def beat_style(self):
+        if not SETTINGS.get("beat_flash", True):
+            return "off"
+        style = SETTINGS.get("beat_style", "cycle")
+        return style if style in BEAT_STYLES else "cycle"
 
     def term_bg(self):
         custom = SETTINGS.get("terminal_bg")

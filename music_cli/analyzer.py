@@ -36,6 +36,7 @@ class Analysis:
         self.chunks = []          # list of float16 arrays [frames, BANDS] in dB
         self.frames = 0
         self.beats = []           # seconds
+        self.strengths = []       # 0..1, how hard each beat hits
         self.floor, self.ceil = -60.0, -10.0
         self.done = False
         self.failed = False
@@ -63,8 +64,9 @@ class Analysis:
         return np.clip(v, 0.0, 1.0) ** 1.35
 
     def last_beat(self, t):
+        """(time, strength) of the latest beat at or before t, or (None, 0)."""
         i = bisect.bisect_right(self.beats, t) - 1
-        return self.beats[i] if i >= 0 else None
+        return (self.beats[i], self.strengths[i]) if i >= 0 else (None, 0.0)
 
 
 def _band_matrix():
@@ -176,7 +178,9 @@ class Analyzer:
                     onset = max(0.0, b - prev_bass)
                     prev_bass = 0.55 * prev_bass + 0.45 * b
                     t = (done_frames + k) / FPS
-                    if onset > o_mean + 2.0 * o_var ** 0.5 and onset > 0.15 and t - last_beat > 0.28:
+                    thr = o_mean + 2.0 * o_var ** 0.5
+                    if onset > thr and onset > 0.15 and t - last_beat > 0.28:
+                        a.strengths.append(min(1.0, max(0.35, onset / (1.8 * max(thr, 0.15)))))
                         a.beats.append(t)
                         last_beat = t
                     o_mean += 0.02 * (onset - o_mean)
