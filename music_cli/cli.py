@@ -27,7 +27,7 @@ def _install_hint(what):
         return {
             "mpv": "pkg install mpv", "ffmpeg": "pkg install ffmpeg",
             "yt-dlp": 'pip install -U "yt-dlp[default]"', "numpy": "pkg install python-numpy",
-            "pillow": "pkg install python-pillow", "js": "pkg install nodejs",
+            "js": "pkg install nodejs",
             "termux-api": "pkg install termux-api  (and install the Termux:API app)",
             "pulseaudio": "pkg install pulseaudio",
         }.get(what, "")
@@ -35,18 +35,18 @@ def _install_hint(what):
         return {
             "mpv": "winget install -e --id shinchiro.mpv", "ffmpeg": "winget install -e --id Gyan.FFmpeg",
             "yt-dlp": 'py -m pip install -U "yt-dlp[default]"', "numpy": "py -m pip install numpy",
-            "pillow": "py -m pip install pillow", "js": "winget install -e --id DenoLand.Deno",
+            "js": "winget install -e --id DenoLand.Deno",
         }.get(what, "")
     if IS_MAC:
         return {
             "mpv": "brew install mpv", "ffmpeg": "brew install ffmpeg",
             "yt-dlp": 'pip install -U "yt-dlp[default]"  (inside the app\'s venv)',
-            "numpy": "pip install numpy", "pillow": "pip install pillow", "js": "brew install deno",
+            "numpy": "pip install numpy", "js": "brew install deno",
         }.get(what, "")
     return {
         "mpv": "sudo apt install mpv   (or your distro's package manager)",
         "ffmpeg": "sudo apt install ffmpeg", "yt-dlp": 'pip install -U "yt-dlp[default]"',
-        "numpy": "pip install numpy", "pillow": "pip install pillow",
+        "numpy": "pip install numpy",
         "js": "curl -fsSL https://deno.land/install.sh | sh   (or: sudo apt install nodejs)",
     }.get(what, "")
 
@@ -87,17 +87,12 @@ def doctor():
     js = [n for n in ("deno", "node", "bun", "qjs") if shutil.which(n)]
     line(bool(js), "JS runtime", ", ".join(js) if js else "none (YouTube needs one for many songs)", "js")
     ff = shutil.which("ffmpeg")
-    line(bool(ff), "ffmpeg", ff or "not found (visualizer, downloads, local art)", "ffmpeg")
+    line(bool(ff), "ffmpeg", ff or "not found (visualizer, downloads)", "ffmpeg")
     try:
         import numpy
         line(True, "numpy", numpy.__version__)
     except ImportError:
         line(False, "numpy", "not found (visualizer)", "numpy")
-    try:
-        import PIL
-        line(True, "Pillow", PIL.__version__)
-    except ImportError:
-        line(False, "Pillow", "not found (album art and colours)", "pillow")
     if IS_TERMUX:
         line(bool(shutil.which("termux-notification")), "termux-api",
              "notification buttons" if shutil.which("termux-notification") else "not found (notification buttons)",
@@ -213,7 +208,6 @@ def main(argv=None):
     ap.add_argument("-d", "--download", action="store_true")
     ap.add_argument("-s", "--shuffle", action="store_true")
     ap.add_argument("--viz", choices=("bars", "wave", "off"))
-    ap.add_argument("--no-art", action="store_true")
     ap.add_argument("-h", "--help", action="store_true")
     ap.add_argument("-V", "--version", action="store_true")
     a = ap.parse_args(argv)
@@ -225,8 +219,6 @@ def main(argv=None):
         return 0
     if a.viz:
         SETTINGS["viz_style"] = a.viz
-    if a.no_art:
-        SETTINGS["show_art"] = False
 
     target = " ".join(a.target).strip()
     if not target:

@@ -100,8 +100,9 @@ def _score(item, duration):
 def _lookup(track):
     dur = track.duration or 0
     candidates = []
-    if track.track and track.artist:
-        params = {"track_name": track.track, "artist_name": track.artist}
+    song, artist = track.names()
+    if song and artist:
+        params = {"track_name": song, "artist_name": artist.split(" ft.")[0].split(",")[0]}
         if dur:
             params["duration"] = int(round(dur))
         item = _get("get", params)
@@ -110,8 +111,8 @@ def _lookup(track):
         if item:
             candidates.append(item)
     queries = []
-    if track.track:
-        queries.append(("q", (track.track + " " + track.artist).strip()))
+    if song:
+        queries.append(("q", (song + " " + artist.split(" ft.")[0]).strip()))
     ct = clean_title(track.title)
     if ct:
         queries.append(("q", ct))

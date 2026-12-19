@@ -38,6 +38,7 @@ class Analysis:
         self.beats = []           # seconds
         self.strengths = []       # 0..1, how hard each beat hits
         self.floor, self.ceil = -60.0, -10.0
+        self.bfloor = self.bceil = None   # per-band range, so every bar moves
         self.done = False
         self.failed = False
         self._stack = None
@@ -61,6 +62,9 @@ class Analysis:
         f = pos - i
         db = tab[i] * (1 - f) + tab[i + 1] * f
         v = (db - self.floor) / max(1.0, self.ceil - self.floor)
+        if self.bfloor is not None:
+            vb = (db - self.bfloor) / np.maximum(4.0, self.bceil - self.bfloor)
+            v = 0.4 * v + 0.6 * vb
         return np.clip(v, 0.0, 1.0) ** 1.35
 
     def last_beat(self, t):
@@ -79,7 +83,7 @@ def _band_matrix():
             idx = [int(np.argmin(np.abs(freqs - np.sqrt(edges[b] * edges[b + 1]))))]
         m[idx, b] = 1.0 / len(idx)
     centres = np.sqrt(edges[:-1] * edges[1:])
-    tilt = (3.0 * np.log2(centres / 1000.0)).astype(np.float32)  # pink-noise tilt, +3 dB/oct
+    tilt = (1.5 * np.log2(centres / 1000.0)).astype(np.float32)  # gentle pink-noise tilt
     bass = (freqs >= 35) & (freqs <= 150)
     return m, tilt, bass
 
@@ -140,6 +144,7 @@ class Analyzer:
         chunk = 256                                   # frames per step (~6 s)
         buf = np.zeros(N // 2, dtype=np.float32)      # centre frame 0 on t = 0
         recent = []
+        recent_bands = []
         prev_bass = None
         o_mean, o_var = 0.0, 0.05
         last_beat = -1.0
@@ -164,10 +169,14 @@ class Analyzer:
                 a.chunks.append(db.astype(np.float16))
                 a.frames += n_fr
                 recent.append(db[:, 4:BANDS - 4].ravel()[::7])
+                recent_bands.append(db[::2])
                 if len(recent) <= 6 or len(recent) % 4 == 0 or eof:
                     sample = np.concatenate(recent[-40:])
                     a.floor = float(np.percentile(sample, 18))
                     a.ceil = float(np.percentile(sample, 99.6)) + 1.5
+                    bands_sample = np.concatenate(recent_bands[-40:])
+                    a.bfloor = np.percentile(bands_sample, 20, axis=0).astype(np.float32)
+                    a.bceil = (np.percentile(bands_sample, 99.0, axis=0) + 1.0).astype(np.float32)
                 # beats: sharp rises in bass energy, against a running average
                 bass = np.log10(power[:, self.bass].sum(axis=1) + 1e-9)
                 for k in range(n_fr):

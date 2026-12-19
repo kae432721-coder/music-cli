@@ -51,17 +51,18 @@ class Visualizer:
     def draw_bars(self, cv, x, y, w, h, levels, theme, bg, lift=0.0):
         if w < 4 or h < 1:
             return
-        bar, gap = (2, 1) if w >= 72 else (1, 0)
+        bar, gap = (2, 1) if w >= 40 else (1, 0)
         n = max(1, (w + gap) // (bar + gap))
         vals = self.step(levels, n)
         total = n * bar + (n - 1) * gap
         x0 = x + (w - total) // 2
         quiet = levels is None
+        lighten = lift_for(theme.grad, bg) if bg else 0.0
         for r in range(h):
             yy = y + h - 1 - r
             col = gradient(theme.grad, (r + 0.5) / h)
-            if bg:
-                col = tint(bg, (r + 0.5) / h)
+            if lighten:
+                col = mix(col, (255, 255, 255), lighten)
             if lift:
                 col = mix(col, (255, 255, 255), lift)
             if quiet and r == 0:
@@ -100,10 +101,11 @@ class Visualizer:
                 if 0 <= yy < rows:
                     grid[yy >> 2][i >> 1] |= _DOTS[yy & 3][i & 1]
             prev = yv
+        lighten = lift_for(theme.grad, bg) if bg else 0.0
         for r in range(h):
             col = gradient(theme.grad, 1.0 - (r + 0.5) / h)
-            if bg:
-                col = tint(bg, 1.0 - (r + 0.5) / h)
+            if lighten:
+                col = mix(col, (255, 255, 255), lighten)
             if lift:
                 col = mix(col, (255, 255, 255), lift)
             line = "".join(chr(0x2800 + b) if b else " " for b in grid[r])
@@ -125,6 +127,18 @@ def readable(col, bg, ratio=3.0):
             break
         col = mix(col, (255, 255, 255), 0.18)
     return col
+
+
+def lift_for(grad, bg, ratio=2.0):
+    """How much white to mix into the whole gradient so every part of it stands out
+    against bg. One amount for all rows keeps the gradient smooth."""
+    lb = _lum(bg)
+    t = 0.0
+    while t < 0.9:
+        if all((_lum(mix(c, (255, 255, 255), t)) + 0.05) / (lb + 0.05) >= ratio for c in grad):
+            return t
+        t += 0.05
+    return t
 
 
 def tint(bg, height):

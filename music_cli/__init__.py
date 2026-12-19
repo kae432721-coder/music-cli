@@ -1,3 +1,3 @@
-"""music-cli: a terminal music player with synced lyrics, album art and a visualizer."""
+"""music-cli: a terminal music player with synced lyrics and a beat-reactive visualizer."""
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"

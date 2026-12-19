@@ -22,7 +22,8 @@ class Track:
     title: str
     url: str = ""                 # web page link, or "" for a search
     id: str = ""                  # YouTube video id
-    artist: str = ""
+    artist: str = ""              # singer, from song metadata (not the uploader)
+    channel: str = ""             # who uploaded it on YouTube
     track: str = ""               # song name from metadata, if known
     duration: float = 0.0
     thumb: str = ""
@@ -58,6 +59,15 @@ class Track:
 
     def label(self):
         return self.title or self.query or self.url or "Unknown"
+
+    def names(self):
+        """(song, artist) cleaned up for showing: 'Poh Di Raat', 'Diljit Dosanjh'."""
+        if self.query and not self.url and not self.local and self.title == self.query:
+            return self.query, ""
+        if self.title.startswith(("http://", "https://")):
+            return self.title, ""
+        from .names import display_names
+        return display_names(self)
 
 
 def is_url(s):
@@ -154,7 +164,7 @@ class YouTube:
             h = hits[0]
             t.url, t.id, t.title = h.url, h.id, h.title
             t.duration = t.duration or h.duration
-            t.artist = t.artist or h.artist
+            t.channel = t.channel or h.channel
         info = self.extract(t.url)
         if info.get("_type") == "playlist":
             entries = info.get("entries") or []
@@ -173,8 +183,9 @@ class YouTube:
         t.id = info.get("id") if "youtube" in (info.get("extractor") or "") else t.id
         t.title = info.get("title") or t.title
         t.track = info.get("track") or t.track
-        t.artist = info.get("artist") or info.get("creator") or t.artist or \
-            (info.get("channel") or info.get("uploader") or "").replace(" - Topic", "")
+        artists = info.get("artists") or info.get("creators") or []
+        t.artist = ", ".join(artists[:3]) if artists else (info.get("artist") or info.get("creator") or t.artist)
+        t.channel = (info.get("channel") or info.get("uploader") or t.channel or "").replace(" - Topic", "")
         t.duration = info.get("duration") or t.duration
         t.thumb = info.get("thumbnail") or t.thumb
         if t.id:
@@ -263,7 +274,7 @@ def _from_entry(e):
         title=e.get("title") or vid,
         url=url,
         id=vid if len(vid) == 11 else "",
-        artist=(e.get("channel") or e.get("uploader") or "").replace(" - Topic", ""),
+        channel=(e.get("channel") or e.get("uploader") or "").replace(" - Topic", ""),
         duration=float(e.get("duration") or 0),
     )
 

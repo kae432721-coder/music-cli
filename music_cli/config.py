@@ -47,8 +47,9 @@ def music_folder():
 
 DEFAULTS = {
     # look
+    "layout": "stage",          # stage | sing | split   (c switches while playing)
+    "big_text": True,           # title and lyrics in big line letters; false for plain text
     "viz_style": "bars",        # bars | wave | off
-    "show_art": True,
     "beat_style": "cycle",      # cycle | glow | off  (what the visualizer does on beats)
     "beat_flash": True,         # older switch; false turns the beat effect off
     "romanize": True,           # Devanagari / Gurmukhi lyrics -> Roman letters
@@ -87,7 +88,7 @@ def log(*parts):
 
 
 def ensure_dirs():
-    for d in (DATA, CACHE, PLAYLISTS, CACHE / "art", CACHE / "lyrics", CACHE / "viz"):
+    for d in (DATA, CACHE, PLAYLISTS, CACHE / "lyrics", CACHE / "viz"):
         d.mkdir(parents=True, exist_ok=True)
 
 
