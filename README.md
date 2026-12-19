@@ -28,36 +28,34 @@ same in Termux on Android and in the terminal on Linux, macOS and Windows.
 
 ## Install
 
-Clone or download this repo, open a terminal in its folder, then:
+One line, no download needed:
 
-**Termux (Android)**
-
-```sh
-pkg install git && git clone https://github.com/kae432721-coder/music-cli && cd music-cli
-sh install.sh
-```
-
-For notification buttons, also install the **Termux:API** app.
-If you had the old `music()` function in `~/.bashrc`, delete it so it doesn't hide the new command.
-
-**Linux / macOS**
+**Termux (Android), Linux, macOS**
 
 ```sh
-sh install.sh
+curl -fsSL https://raw.githubusercontent.com/kae432721-coder/music-cli/main/install.sh | sh
 ```
-
-It offers to install mpv, ffmpeg and a JavaScript runtime with your package manager,
-then sets up the app in its own Python environment and links `music` into `~/.local/bin`.
 
 **Windows (PowerShell or Windows Terminal)**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+irm https://raw.githubusercontent.com/kae432721-coder/music-cli/main/install.ps1 | iex
 ```
 
-It installs mpv, ffmpeg and Deno with winget, sets up the app, and adds a `music` command.
-Open a new terminal afterwards. Windows Terminal is recommended; the old console window
-can't draw the wave style.
+Or clone the repo and run `sh install.sh` (or `.\install.ps1`) inside it.
+
+What the installer does:
+
+- **Termux**: installs mpv, ffmpeg, numpy, Pillow, Node.js, PulseAudio and termux-api with
+  `pkg`, installs the app with pip, and sets up share-to-play. For notification buttons,
+  also install the **Termux:API** app. If you had the old `music()` function in
+  `~/.bashrc`, delete it so it doesn't hide the new command.
+- **Linux / macOS**: offers to install mpv, ffmpeg and a JavaScript runtime with your
+  package manager, then sets up the app in its own Python environment and links `music`
+  into `~/.local/bin`.
+- **Windows**: installs mpv, ffmpeg and Deno with winget, sets up the app in its own
+  Python environment, and adds a `music` command. Open a new terminal afterwards.
+  Windows Terminal is recommended; the old console window can't draw the wave style.
 
 Then check everything is in place:
 
