@@ -52,3 +52,30 @@ def test_text_width_and_canvas():
     cv = Canvas(6, 1)
     cv.put(0, 0, "日本語")
     assert cv.ch[0][:2] == ["日", ""]
+
+
+def test_big_letters():
+    from music_cli import letters
+    for fam, table in letters.FAMILIES.items():
+        for ch, rows in table.items():
+            assert len(rows) == 3 and len({len(r) for r in rows}) == 1, (fam, ch)
+            for scale in (1, 2):
+                g = letters._glyphs(ch, scale, fam)
+                assert g and len(g[0]) == letters.rows_for(scale), (fam, ch, scale)
+                assert len({len(r) for r in g[0]}) == 1, (fam, ch, scale)
+    assert letters.width("POH DI RAAT") == 39
+    assert letters.width("Café", 1) == letters.width("CAFE", 1)
+    assert letters.width("ਪੋਹ") is None and not letters.fits("ਪੋਹ", 100)
+    lines = letters.wrap("main baitha haan galli de mod utte", 60, 1, "lyric")
+    assert len(lines) == 2 and all(letters.fits(l, 60, 1, "lyric") for l in lines)
+    cv = Canvas(40, 5)
+    assert letters.draw(cv, 0, 0, "OK", (255, 255, 255)) == 7
+    assert "".join(cv.ch[0][:3]) == "╭─╮"
+
+
+def test_themes():
+    from music_cli import theme
+    a, b = theme.theme_for_song("x1"), theme.theme_for_song("x1")
+    assert a == b and len(a.grad) == 12 and len(a.beat) == 6
+    t = theme.default_theme("#F4B23E")
+    assert all(0 <= c <= 255 for col in t.grad for c in col)
