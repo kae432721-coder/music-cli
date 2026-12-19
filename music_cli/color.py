@@ -23,14 +23,16 @@ def oklch(L, C, h):
 
 
 def oklch_ramp(stops, n):
-    """n colours along OKLCH stops [(L, C, h), ...], hue taken the way it is written."""
+    """n colours along OKLCH stops [(L, C, h), ...]. Between two stops the hue takes the
+    short way round the colour wheel (355 to 35 goes through red, not through green)."""
     out = []
     for i in range(n):
         f = i / max(1, n - 1) * (len(stops) - 1)
         k = min(int(f), len(stops) - 2)
         t = f - k
         (L1, C1, h1), (L2, C2, h2) = stops[k], stops[k + 1]
-        out.append(oklch(L1 + (L2 - L1) * t, C1 + (C2 - C1) * t, h1 + (h2 - h1) * t))
+        dh = (h2 - h1 + 180) % 360 - 180
+        out.append(oklch(L1 + (L2 - L1) * t, C1 + (C2 - C1) * t, h1 + dh * t))
     return out
 
 
