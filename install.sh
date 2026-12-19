@@ -33,16 +33,26 @@ if [ -n "$TERMUX_VERSION" ] || [ -d /data/data/com.termux/files/usr ]; then
     apt_opts="-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
     export DEBIAN_FRONTEND=noninteractive
     say "Updating Termux packages first (Termux needs them all on matching versions)…"
-    pkg update </dev/null || apt-get update </dev/null || fail "couldn't reach the Termux package mirrors. Run 'termux-change-repo', then this installer again"
+    apt-get update </dev/null || pkg update </dev/null \
+        || fail "couldn't reach the Termux package mirrors. Run 'termux-change-repo', then this installer again"
     # shellcheck disable=SC2086
     if ! apt-get $apt_opts full-upgrade </dev/null; then
         dpkg --configure -a </dev/null || true
-        apt-get $apt_opts full-upgrade </dev/null \
-            || fail "updating Termux packages failed. Run 'pkg upgrade' yourself, then this installer again"
+        # shellcheck disable=SC2086
+        if ! apt-get $apt_opts full-upgrade </dev/null; then
+            # An earlier partial update can leave ffmpeg (and mpv, which needs it) stuck
+            # half-installed: "CANNOT LINK EXECUTABLE ffmpeg: libplacebo.so... not found".
+            # Take just those two out, update everything, and install them again below.
+            say "ffmpeg and mpv were left half-installed by an earlier update; reinstalling them…"
+            dpkg --remove --force-depends mpv ffmpeg </dev/null || true
+            # shellcheck disable=SC2086
+            apt-get $apt_opts -f full-upgrade </dev/null || apt-get $apt_opts -f install </dev/null \
+                || fail "updating Termux packages failed. Run 'pkg upgrade' yourself, then this installer again"
+        fi
     fi
     say "Installing the Termux packages…"
     # shellcheck disable=SC2086
-    apt-get $apt_opts install python mpv ffmpeg python-numpy python-pillow nodejs pulseaudio termux-api </dev/null \
+    apt-get $apt_opts install python mpv ffmpeg python-numpy nodejs pulseaudio termux-api </dev/null \
         || fail "couldn't install the packages. Run 'pkg upgrade', then this installer again"
     ffmpeg -version >/dev/null 2>&1 \
         || fail "ffmpeg is installed but won't start. Run 'pkg upgrade', then this installer again"
