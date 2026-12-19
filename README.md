@@ -50,8 +50,10 @@ Open a new terminal when it finishes. To update later, run the same command agai
 
 What the installer does:
 
-- **Termux**: installs mpv, ffmpeg, numpy, Pillow, Node.js, PulseAudio and termux-api with
-  `pkg`, installs the app with pip, and sets up share-to-play. For notification buttons,
+- **Termux**: first updates your Termux packages (Termux breaks if old and new packages
+  are mixed; your own config files are kept), then installs mpv, ffmpeg, numpy, Pillow,
+  Node.js, PulseAudio and termux-api with `pkg`, installs the app with pip, and sets up
+  share-to-play. For notification buttons,
   also install the **Termux:API** app. If you had the old `music()` function in
   `~/.bashrc`, delete it so it doesn't hide the new command.
 - **Linux / macOS**: offers to install mpv, ffmpeg and a JavaScript runtime with your
