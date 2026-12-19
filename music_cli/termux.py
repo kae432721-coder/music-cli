@@ -9,16 +9,25 @@ NOTIF_ID = "music-cli"
 
 
 def setup_audio():
-    """Start PulseAudio with the OpenSL ES sink, like the original script did."""
+    """Start PulseAudio with an Android audio sink.
+
+    AAudio is the modern Android output (Termux suggests it for Android 8+);
+    OpenSL ES, which the original script used, is the fallback.
+    """
     if not shutil.which("pulseaudio"):
         return
     subprocess.run(["pulseaudio", "--start", "--exit-idle-time=-1"],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if shutil.which("pactl"):
-        mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
-        if "module-sles-sink" not in mods:
-            subprocess.run(["pactl", "load-module", "module-sles-sink"],
+    if not shutil.which("pactl"):
+        return
+    mods = subprocess.run(["pactl", "list", "short", "modules"], capture_output=True, text=True).stdout
+    if "module-aaudio-sink" in mods or "module-sles-sink" in mods:
+        return
+    for module in ("module-aaudio-sink", "module-sles-sink"):
+        r = subprocess.run(["pactl", "load-module", module],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return
 
 
 class Notifier:
